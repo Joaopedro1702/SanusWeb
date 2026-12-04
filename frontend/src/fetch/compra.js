@@ -45,13 +45,22 @@ async function processarPix() {
         const status = document.getElementById("pixStatus");
         const qrCode = document.getElementById("pixQrCode");
         const copiar = document.getElementById("copyPixButton");
-        if (pagamento.qrCodeBase64) {
+        const codigo = document.getElementById("pixCode");
+        qrCode.hidden = !pagamento.qrCodeBase64;
+        if (qrCode.hidden) {
+            qrCode.removeAttribute("src");
+        } else {
             qrCode.src = `data:image/png;base64,${pagamento.qrCodeBase64}`;
-            qrCode.hidden = false;
         }
-        copiar.dataset.pixCode = pagamento.qrCode || "";
-        copiar.disabled = !pagamento.qrCode;
-        status.textContent = "Escaneie o QR Code ou copie o código PIX para concluir o pagamento.";
+        codigo.textContent = pagamento.qrCode || "";
+        codigo.hidden = !pagamento.qrCode;
+        copiar.dataset.pixCode = codigo.textContent;
+        copiar.disabled = codigo.hidden;
+        if (qrCode.hidden && codigo.hidden) {
+            status.textContent = "O servidor n?o retornou o QR Code nem o c?digo Pix. Status: " + (pagamento.status || "indispon?vel") + ".";
+            return;
+        }
+        status.textContent = "Use o Pix para concluir o pagamento.";
         monitorarPix();
     } catch (error) {
         console.error(error);

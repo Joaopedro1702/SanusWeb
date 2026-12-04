@@ -18,6 +18,9 @@ const db = require("../connection/db.js");
 const crypto = require("crypto");
 const vendaUsuario = require("../repositories/vendaRepository");
 const produtos = require("../repositories/produtoRepository.js");
+const vendaRepository = require("../repositories/vendaRepository.js");
+const pagamento = require("../repositories/pagamentoVendaRepository.js");
+const clienteRepository = require("../repositories/clienteRepository.js");
 const {
   criarClientesMercadoPago,
   WebhookSignatureValidator,
@@ -46,7 +49,10 @@ router.post("/usuarios", validarCpf, validarTelefone, (req, res, next) => {
   req.body.aceitaOfertas = Boolean(req.body.aceitaOfertas);
   return criarCtl(cliente.criarCliente)(req, res, next);
 });
-
+/*
+*PAGAMENTOS
+*Rotas pra pagamentos
+*/
 router.get("/pagamentos/config", (req, res) => {
   if (!mpPublicKey) {
     return res.status(503).json({ error: "Chave pública do Mercado Pago não configurada." });
@@ -113,6 +119,72 @@ router.post("/pagamentos/webhook", async (req,res) => {
     return res.sendStatus(error.status || 500);
   }
 });
+
+//Rota especifica para pagamentos
+
+router.post("/pagamentos", autenticar,async (req,res) => {
+  try{
+    //O site envia o ID da reserva e os dados da forma de pagamento
+    const { pedidoId, tipo, cartao } = req.body;
+
+    const perfil = await usuarioRepo.buscarPerfilUsuario({id: req.usuario.id});
+
+    if (!perfil?.email){
+      return res.status(400).json({erro: "E-mail do usua´rio não encontrado"});
+    }
+    //Busca a reserva com o ID recebido
+    const vendas = await vendaRepository.buscarVendaPorId({id:pedidoId});
+    const venda = vendas[0];
+
+    if(!venda){
+      return res.status(404).json({erro: "Venda não encontrada"});
+    }
+
+    if (!vendas) {
+      return res.status(404).json({erro: "Venda não encontrada"});
+    }
+    const clientes = await cliente.buscarClientePorUsuarioId({
+      id_Usuario: req.usuario.id
+    });
+
+    const clienteEncontrado = clientes[0];
+    if (!clienteEncontrado || venda.id_Cliente !== clienteEncontrado.id){
+      return res.status(403).json({erro: "Esta venda não pertence a você"});
+    }
+    if (venda.status_pagamento === "approved"){
+      return res.status(400).json({erro: "Este venda já foi paga"});
+    }
+
+    const { payment } = criarClientesMercadoPago();
+    const chaveDaTentativa = crypto.randomUUID();
+     const pagamentoMp = await payment.create({
+      body: {
+        transaction_amount: Number(venda.valor),
+        description: `Compra sanus - ${venda.referencia}`,
+        payment_method_id: "pix",
+        external_reference: venda.referencia,
+        payer: {
+          email: perfil.email,
+        },
+      },
+      requestOptions: {
+        idempotencyKey: chaveDaTentativa,
+      },
+     });
+    const dadosPix = pagamentoMp.point_of_interaction?.transaction_data;
+
+    return res.json({
+      referencia: venda.referencia,
+      status: pagamentoMp.status,
+      qrCode: dadosPix?.qr_code,
+      qrCodeBase64: dadosPix?.qr_code_base64
+    });
+
+  }catch(erro){
+    console.error("Erro ao processar pagamento: ", erro);
+    return res.status(500).json({ erro: "Não foi possível processar o pagamento"})
+  }
+});
 //autenticar token
 
 router.use(autenticar)
@@ -164,6 +236,26 @@ crud("estoque", {
 router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
 
 //Routes para vendas
+
+router.post("/vendas", async (req, res, next) => {
+  try {
+    const clientes = await clienteRepository.buscarClientePorUsuarioId({
+      id_Usuario: req.usuario.id,
+    });
+
+    if (!clientes[0]) {
+      return res.status(404).json({ error: "Cliente não encontrado." });
+    }
+
+    req.body.id_Cliente = clientes[0].id;
+    req.body.canal_Venda = "Site";
+
+    next();
+  } catch (erro) {
+    return res.status(500).json({ error: "Erro ao identificar cliente." });
+  }
+});
+
 crud("vendas", {
   criar: venda.criarVenda,
   buscar: venda.buscarVendaPorId,
@@ -267,6 +359,7 @@ router.put("/perfil/foto_perfil", (req, res, next) => {
   }
 });
 
+//Rota de imagem de produto
 router.post("/cadastro/produto/imagem", (req, res, next) => {
   receberFoto(req, res, (erro) => {
     if (erro?.code === "LIMIT_FILE_SIZE") {

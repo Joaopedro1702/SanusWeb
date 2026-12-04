@@ -35,7 +35,7 @@ async function buscarUsuarioPorId({id}){
     const [result] = await db.query(
         "SELECT * FROM Tbl_Usuario WHERE cpf = ?",
         [cpf]
-    );
+    );0
     return result;
 }*/
 

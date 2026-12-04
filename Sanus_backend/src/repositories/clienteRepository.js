@@ -20,7 +20,7 @@ async function buscarClientePorId({id}){
         [id]
     );
     return result
-}
+};
 
 //Buscando cliente por fk id_Usuario
 
@@ -100,5 +100,5 @@ module.exports = {
     visualizarContaCliente,
     listarClientes,
     atualizarCliente,
-    deletarCliente
+    deletarCliente,
 }

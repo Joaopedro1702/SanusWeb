@@ -8,7 +8,11 @@ async function criarVenda({id_Cliente, id_Funcionario, nfe, canal_Venda, forma_P
         "CALL sp_RealizarVenda(?, ?, ?, ?, ? ,?, ?, ?, ?)",
         [id_Cliente, id_Funcionario, nfe, canal_Venda, forma_Pagamento, valor_Pago, valor_Recebido, situacao, JSON.stringify(itens)]
     );
-    return result;
+    const vendaCriada = result[0][0];
+    return {
+        insertId: vendaCriada.id_Venda,
+        valor: vendaCriada.valor,
+    };
 }
 
 //Busca todas as vendas sem fitro

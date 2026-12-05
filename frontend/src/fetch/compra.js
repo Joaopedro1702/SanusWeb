@@ -37,10 +37,32 @@ async function processarCartao(dadosCartao) {
         exibirMensagem(error.message, "error");
     }
 }
+//PIX
+async function criarVendaPix(itens){
+    const resposta = await fetch(`${API_URL}/vendas`, {
+        method: 'POST',
+        headers: {
+            "content-Type": "application/json",
+            Authorization: `Bearer 
+            ${localStorage.getItem("sanus_token")}`, 
+        },
+        body: JSONN.stringify({itens})
+    });
+    const venda = await resposta.json();
 
+    if(!resposta.ok || !venda.id){
+        throw new Error(venda.error || "Não foi possível criar a venda.");
+
+    }
+    return venda;
+}
 async function processarPix() {
     try {
-        const pagamento = await enviarPagamento({ tipo: "pix" });
+        const venda = await criarVendaPix(itensDoCarrinho());
+        const pagamento = await enviarPagamento({ 
+            tipo: "pix",
+            pedidoId: venda.insertId, 
+        });
         referenciaPixAtual = pagamento.referencia;
         const status = document.getElementById("pixStatus");
         const qrCode = document.getElementById("pixQrCode");

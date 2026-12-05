@@ -64,8 +64,8 @@
             <div class="checkout-card">
                 <h2 class="checkout-title">RESUMO E PAGAMENTO</h2>
                 <div class="payment-methods">
-                    <label class="method-tab active" id="tab-card" onclick="selectPaymentMethod('card')"><input type="radio" name="paymentMethod" value="card" checked><span>Cartão de Crédito</span></label>
-                    <label class="method-tab" id="tab-pix" onclick="selectPaymentMethod('pix')"><input type="radio" name="paymentMethod" value="pix"><span>PIX</span></label>
+                    <label class="method-tab active" id="tab-card"><input type="radio" name="paymentMethod" value="card" onchange="selectPaymentMethod(this.value)" checked><span>Cartão de Crédito</span></label>
+                    <label class="method-tab" id="tab-pix"><input type="radio" name="paymentMethod" value="pix" onclick="selectPaymentMethod(this.value)"><span>PIX</span></label>
                 </div>
                 <div id="form-card-section" class="payment-form-section">
                     <form id="form-checkout">
@@ -89,7 +89,7 @@
                 <div id="pix-section" class="payment-form-section hidden">
                     <div class="pix-box">
                         <div class="qr-placeholder"><img id="pixQrCode" alt="QR Code PIX" hidden style="max-width: 220px;"></div>
-                        <p id="pixStatus">Ao concluir, o QR Code e o código PIX serão gerados aqui.</p>
+                        <p id="pixStatus" role="status"></p>
                         <p id="pixCode" hidden style="overflow-wrap: anywhere;" aria-label="C?digo Pix copia e cola"></p>
 
                         <button id="copyPixButton" class="btn btn-outline" type="button" onclick="copyPixCode()" disabled>COPIAR CÓDIGO PIX</button>

@@ -88,11 +88,14 @@ async function listarVendas(){
 
 //Criando função de buscar venda por id
 async function buscarVendaPorId({id}){
-    const [result] = await db.query(
-        "CALL sp_ViewVendas(?)",
+    const [vendas] = await db.query(
+        `SELECT id, id_Cliente, id_Funcionario, nfe, valor, data_Venda, canal_Venda,
+                status_pagamento, referencia, mp_payment_id
+         FROM Tbl_Venda
+         WHERE id = ?`,
         [id]
     );
-    return result[0];
+    return vendas;
 }
 
 //Criando função de atualizar venda

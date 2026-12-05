@@ -195,6 +195,9 @@ function configurarLogin() {
             if (document.getElementById("productGrid")) {
                 carregarProdutos();
             }
+            if (document.querySelector('#tab-pix input:checked')) {
+                await processPayment();
+            }
         } catch (erro) {
             exibirMensagem(erro.message, "error");
         }
@@ -443,12 +446,14 @@ function selectPaymentMethod(method) {
     const tabCard = document.getElementById("tab-card");
     const tabPix = document.getElementById("tab-pix");
     if (!cardSection) return;
+    document.getElementById("payButton").classList.toggle("hidden", method === "pix");
     if (method === 'card') {
         cardSection.classList.remove("hidden"); pixSection.classList.add("hidden");
         tabCard.classList.add("active"); tabPix.classList.remove("active");
     } else {
         cardSection.classList.add("hidden"); pixSection.classList.remove("hidden");
         tabCard.classList.remove("active"); tabPix.classList.add("active");
+        return processPayment();
     }
 }
 

@@ -55,15 +55,24 @@ async function criarVendaPix(itens){
     }
     return venda;
 }
+let pixEmGeracao = false;
+let pedidoPixId;
+
 async function processarPix() {
+    if (pixEmGeracao || referenciaPixAtual) return;
+    pixEmGeracao = true;
+    const status = document.getElementById("pixStatus");
+    status.textContent = "Gerando o Pix…";
+
     try {
-        const venda = await criarVendaPix(itensDoCarrinho());
+        if (!pedidoPixId) {
+            const venda = await criarVendaPix(itensDoCarrinho());
+            pedidoPixId = venda.id;
+        }
         const pagamento = await enviarPagamento({ 
             tipo: "pix",
-            pedidoId: venda.id,
+            pedidoId: pedidoPixId,
         });
-        referenciaPixAtual = pagamento.referencia;
-        const status = document.getElementById("pixStatus");
         const qrCode = document.getElementById("pixQrCode");
         const copiar = document.getElementById("copyPixButton");
         const codigo = document.getElementById("pixCode");
@@ -78,14 +87,18 @@ async function processarPix() {
         copiar.dataset.pixCode = codigo.textContent;
         copiar.disabled = codigo.hidden;
         if (qrCode.hidden && codigo.hidden) {
-            status.textContent = "O servidor n?o retornou o QR Code nem o c?digo Pix. Status: " + (pagamento.status || "indispon?vel") + ".";
+            status.textContent = "O servidor não retornou o código. Selecione Pix novamente para tentar de novo.";
             return;
         }
+        referenciaPixAtual = pagamento.referencia;
         status.textContent = "Use o Pix para concluir o pagamento.";
         monitorarPix();
     } catch (error) {
         console.error(error);
+        status.textContent = "Não foi possível gerar o Pix. Selecione Pix novamente para tentar de novo.";
         exibirMensagem(error.message, "error");
+    } finally {
+        pixEmGeracao = false;
     }
 }
 

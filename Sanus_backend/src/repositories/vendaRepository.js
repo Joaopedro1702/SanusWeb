@@ -1,3 +1,4 @@
+const { randomUUID } = require("node:crypto");
 const db = require("../connection/db");
 
 //Criando venda
@@ -13,6 +14,68 @@ async function criarVenda({id_Cliente, id_Funcionario, nfe, canal_Venda, forma_P
         insertId: vendaCriada.id_Venda,
         valor: vendaCriada.valor,
     };
+}
+
+//VENDAS ONLINE
+async function criarVendaOnline(idCliente, itens) {
+    const conexao = await db.getConnection();
+
+    try {
+        await conexao.beginTransaction();
+        const ids = [...new Set(itens.map((item) => item.produtoId))];
+        const marcadores = ids.map(() => "?").join(", ");
+        const [produtos] = await conexao.query(
+            `SELECT id, preco FROM Tbl_Produto WHERE id IN (${marcadores})`,
+            ids
+        );
+        const precosPorId = new Map(produtos.map((produto) => [produto.id, produto.preco]));
+        let totalCentavos = 0;
+        const itensComPreco = itens.map((item) => {
+            const preco = precosPorId.get(item.produtoId);
+            if (preco === undefined) {
+                const erro = new Error(`Produto ${item.produtoId} não encontrado.`);
+                erro.status = 400;
+                throw erro;
+            }
+
+            totalCentavos += Math.round(Number(preco) * 100) * item.quantidade;
+            return { ...item, valorUnitario: preco };
+        });
+        if (!Number.isSafeInteger(totalCentavos) || totalCentavos <= 0 || totalCentavos > 99999999) {
+            const erro = new Error("O valor total da venda está fora do limite permitido.");
+            erro.status = 400;
+            throw erro;
+        }
+
+        const valor = (totalCentavos / 100).toFixed(2);
+        const referencia = randomUUID();
+
+        const [result] = await conexao.query(
+            `INSERT INTO Tbl_Venda
+        (id_Cliente, valor, data_Venda, canal_Venda, status_pagamento, referencia)
+        VALUES (?, ?, NOW(), 'Site', 'pending', ?)`,
+            [idCliente, valor, referencia]
+        );
+
+        const idVenda = result.insertId;
+
+        for (const item of itensComPreco) {
+            await conexao.query(
+                `INSERT INTO Tbl_Produto_Venda
+                (id_Venda, id_Produto, qnt, valor_Unitario)
+                VALUES (?, ?, ?, ?)`,
+                [idVenda, item.produtoId, item.quantidade, item.valorUnitario]
+            );
+        }
+
+        await conexao.commit();
+        return idVenda;
+    } catch (erro) {
+        await conexao.rollback();
+        throw erro;
+    } finally {
+        conexao.release();
+    }
 }
 
 //Busca todas as vendas sem fitro
@@ -102,6 +165,7 @@ async function pedidoToken(){
 //Utilizando todas as funções
 module.exports = {
     criarVenda,
+    criarVendaOnline,
     buscarVendaPorId,
     listarVendas,
     atualizarVenda,

@@ -237,8 +237,18 @@ router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
 
 //Routes para vendas
 
-router.post("/vendas", async (req, res, next) => {
+router.post("/vendas", async (req, res) => {
   try {
+    const itens = req.body?.itens;
+    if (!Array.isArray(itens) || itens.length === 0) {
+      return res.status(400).json({ error: "O carrinho está vazio ou inválido." });
+    }
+    if (itens.some((item) => !Number.isInteger(item?.produtoId) || item.produtoId <= 0 ||
+        item.produtoId > 2147483647 || !Number.isInteger(item.quantidade) ||
+        item.quantidade <= 0 || item.quantidade > 2147483647)) {
+      return res.status(400).json({ error: "Produto ou quantidade inválida." });
+    }
+
     const clientes = await clienteRepository.buscarClientePorUsuarioId({
       id_Usuario: req.usuario.id,
     });
@@ -247,12 +257,14 @@ router.post("/vendas", async (req, res, next) => {
       return res.status(404).json({ error: "Cliente não encontrado." });
     }
 
-    req.body.id_Cliente = clientes[0].id;
-    req.body.canal_Venda = "Site";
-
-    next();
+    const id = await vendaRepository.criarVendaOnline(clientes[0].id, itens);
+    return res.status(201).json({ status: true, id });
   } catch (erro) {
-    return res.status(500).json({ error: "Erro ao identificar cliente." });
+    if (erro.status === 400) {
+      return res.status(400).json({ error: erro.message });
+    }
+    console.error("Erro ao criar venda online:", erro);
+    return res.status(500).json({ error: "Não foi possível criar a venda." });
   }
 });
 

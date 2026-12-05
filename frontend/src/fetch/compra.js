@@ -43,8 +43,7 @@ async function criarVendaPix(itens){
         method: 'POST',
         headers: {
             "content-Type": "application/json",
-            Authorization: `Bearer 
-            ${localStorage.getItem("sanus_token")}`, 
+            Authorization: `Bearer ${localStorage.getItem("sanus_token")}`,
         },
         body: JSON.stringify({itens})
     });
@@ -61,7 +60,7 @@ async function processarPix() {
         const venda = await criarVendaPix(itensDoCarrinho());
         const pagamento = await enviarPagamento({ 
             tipo: "pix",
-            pedidoId: venda.insertId, 
+            pedidoId: venda.id,
         });
         referenciaPixAtual = pagamento.referencia;
         const status = document.getElementById("pixStatus");

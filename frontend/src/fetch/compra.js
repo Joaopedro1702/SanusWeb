@@ -46,7 +46,7 @@ async function criarVendaPix(itens){
             Authorization: `Bearer 
             ${localStorage.getItem("sanus_token")}`, 
         },
-        body: JSONN.stringify({itens})
+        body: JSON.stringify({itens})
     });
     const venda = await resposta.json();
 

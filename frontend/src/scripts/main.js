@@ -192,6 +192,13 @@ function configurarLogin() {
             closeModal("authModal");
             atualizarBotaoPerfil();
 
+            updateCartCount();
+            renderCart();
+
+            if (document.getElementById("checkoutTotal")){
+                updateCheckoutSummary();
+            }
+
             if (document.getElementById("productGrid")) {
                 carregarProdutos();
             }
@@ -379,8 +386,38 @@ function filterProducts(prefix) {
     }
 }
 
-function getCart() { return JSON.parse(localStorage.getItem('sanus_cart')) || []; }
-function saveCart(cartArray) { localStorage.setItem('sanus_cart', JSON.stringify(cartArray)); updateCartCount(); }
+function getCartKey() { 
+    if (!token) return "sanus_cart_guest";
+
+    try{
+        const payload = token.split(".")[1]
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+
+        const { id } = JSON.parse(atob(payload));
+    }catch{
+        return null;
+    }
+ };
+
+ function getCart(){
+    const key = getCartKey();
+    if(!key) return [];
+
+    try{
+        const cart = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(cart) ? cart : [];
+    }catch{
+        return [];
+    }
+ }
+
+function saveCart(cartArray) {
+    const key = getCartKey(token);
+    if (key) localStorage.setItem(key, JSON.stringify(cartArray));
+
+    updateCartCount;
+}
 
 function addToCart(id) {
     const product = products.find(p => p.id === id);

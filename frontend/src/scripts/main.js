@@ -386,7 +386,7 @@ function filterProducts(prefix) {
     }
 }
 
-function getCartKey() { 
+function getCartKey( token = localStorage.getItem("sanus_token")) { 
     if (!token) return "sanus_cart_guest";
 
     try{
@@ -396,7 +396,7 @@ function getCartKey() {
 
         const { id } = JSON.parse(atob(payload));
     }catch{
-        return null;
+        return id == null ? null : `sanus_cart_user${id}`;
     }
  };
 
@@ -412,11 +412,11 @@ function getCartKey() {
     }
  }
 
-function saveCart(cartArray) {
+function saveCart(cartArray, token) {
     const key = getCartKey(token);
     if (key) localStorage.setItem(key, JSON.stringify(cartArray));
 
-    updateCartCount;
+    updateCartCount();
 }
 
 function addToCart(id) {

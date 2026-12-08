@@ -395,6 +395,8 @@ function getCartKey( token = localStorage.getItem("sanus_token")) {
             .replace(/_/g, "/");
 
         const { id } = JSON.parse(atob(payload));
+        return id == null ? null : `sanus_cart_user${id}`;
+
     }catch{
         return id == null ? null : `sanus_cart_user${id}`;
     }

@@ -25,15 +25,6 @@ function exibirMensagem(texto, tipo = "info") {
     });
 }
 
-//ERRO AO CLICAR NO BOTAO DE FINALIZAR COMPRA SEM TER PEDIDOS
-document.querySelector("#finalizar-compra").addEventListener("click", (event) => {
-    if (carrinho.length === 0){
-        event.preventDefault();
-        document.querySelector("#erro-carrinho").textContent = 
-        "O carrinho está vázio. Para prosseguir com o pagamento selecione um produto."
-    }
-})
-
 document.addEventListener("DOMContentLoaded", () => {
     updateCartCount();
     atualizarBotaoPerfil();
@@ -127,6 +118,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (document.getElementById("cartItemsList")) {
         renderCart();
+
+        const botao = document.getElementById("finalizar-compra");
+        const aviso = document.getElementById("erro-carrinho");
+
+        botao?.addEventListener("click", (event) => {
+            if (getCart().length === 0) {
+                event.preventDefault();
+                if (aviso) {
+                    aviso.textContent =
+                        "O carrinho está vazio. Adicione um produto para continuar.";
+                }
+            }
+        });
     }
 
     if (document.getElementById("checkoutTotal")) {

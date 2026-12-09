@@ -294,9 +294,27 @@ function configurarCadastro() {
             .replace(/(\d{5})(\d)/, "$1-$2");
     });
 
+    const grupoTermos = document.createElement("div");
+    grupoTermos.className = "cadastro-termos";
+    grupoTermos.innerHTML = `
+        <label>
+            <input id="cadastroAceiteTermos" type="checkbox" required>
+            <span>Li e aceito os Termos de Uso e declaro ter lido a Política de Privacidade.</span>
+        </label>
+        <a target="_blank" rel="noopener">Ler os Termos de Uso e a Política de Privacidade (LGPD)</a>
+    `;
+    grupoTermos.querySelector("a").href = `${window.ROOT_PATH || ""}termos/index.html`;
+    formulario.querySelector('button[type="submit"]').before(grupoTermos);
+    const campoAceite = grupoTermos.querySelector("input");
+
     formulario.addEventListener("submit", async (event) => {
         event.preventDefault();
         event.stopImmediatePropagation();
+
+        if (!campoAceite.checked) {
+            campoAceite.reportValidity();
+            return;
+        }
 
         const campoNome = formulario.querySelector('.form-group input[type="text"]');
         const campoEmailCadastro = formulario.querySelector('input[type="email"]');
@@ -314,6 +332,7 @@ function configurarCadastro() {
             );
 
             document.querySelector('#auth-login input[type="email"]').value = campoEmailCadastro.value;
+            campoAceite.checked = false;
             switchAuthTab("login");
             exibirMensagem("Cadastro realizado. Agora informe sua senha para entrar.", "success");
         } catch (erro) {
@@ -398,7 +417,7 @@ function getCartKey( token = localStorage.getItem("sanus_token")) {
         return id == null ? null : `sanus_cart_user${id}`;
 
     }catch{
-        return id == null ? null : `sanus_cart_user${id}`;
+        return null;
     }
  };
 
@@ -636,6 +655,58 @@ async function pedidosPerfil(){
 
     document.querySelector("#listaPedidos").innerHTML = "";
     document.querySelector("#pedidosVazio").hidden = pedidos.length > 0;
+}
+
+//FETCH DE EXCLUIR CONTA
+async function excluirConta() {
+    const botao = document.getElementById("btnExcluirConta");
+    if (!botao || botao.disabled) return;
+
+    const token = localStorage.getItem("sanus_token");
+    if (!token) {
+        await exibirMensagem("Entre na sua conta para continuar.", "warning");
+        return;
+    }
+
+    botao.disabled = true;
+    try {
+        const confirmacao = await Swal.fire({
+            icon: "warning",
+            title: "Excluir minha conta?",
+            text: "Esta ação não pode ser desfeita.",
+            showCancelButton: true,
+            cancelButtonText: "Cancelar",
+            confirmButtonText: "Excluir conta",
+            confirmButtonColor: "#dc2626",
+            focusCancel: true,
+            customClass: { popup: "sanus-swal" },
+        });
+        if (!confirmacao.isConfirmed) return;
+
+        const resposta = await fetch(`${API_URL}/perfil`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        const dados = await resposta.json().catch(() => ({}));
+        if (!resposta.ok) {
+            throw new Error(dados.error || "Não foi possível excluir a conta.");
+        }
+
+        const chaveCarrinho = getCartKey(token);
+        if (chaveCarrinho) localStorage.removeItem(chaveCarrinho);
+
+        if (localStorage.getItem("sanus_token") === token) {
+            localStorage.removeItem("sanus_usuario");
+            localStorage.removeItem("sanus_token");
+            localStorage.removeItem("sanus_foto_perfil");
+            await exibirMensagem(dados.mensagem || "Conta excluída com sucesso.", "success");
+            window.location.replace(`${window.ROOT_PATH || ""}index.html`);
+        }
+    } catch (erro) {
+        await exibirMensagem(erro.message, "error");
+    } finally {
+        botao.disabled = false;
+    }
 }
 
 //Função fetch de logout

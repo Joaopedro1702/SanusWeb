@@ -114,6 +114,10 @@ h1, h2, h3, h4 { font-family: var(--font-heading); }
 .modal-close { position: absolute; top: 15px; right: 15px; background: none; border: none; cursor: pointer; color: var(--sanus-text-muted); font-size: 20px; }
 .auth-subview { display: none; }
 .auth-subview.active { display: block; animation: fadeIn 0.3s; }
+.cadastro-termos { margin: 0 0 16px; font-size: 14px; line-height: 1.4; }
+.cadastro-termos label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.cadastro-termos input { flex: none; margin: 3px 0 0; accent-color: var(--sanus-blue-main); }
+.cadastro-termos a { display: inline-block; margin: 6px 0 0 21px; color: var(--sanus-blue-main); text-decoration: underline; }
 .modal-title { font-size: 20px; color: var(--sanus-blue-dark); text-align: center; margin-bottom: 25px; font-weight: 800; }
 .forgot-link, .back-login-link { display: block; font-size: 13px; color: var(--sanus-blue-main); text-decoration: none; margin: 10px 0 20px; text-align: right; font-weight: 500; }
 .auth-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

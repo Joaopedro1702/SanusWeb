@@ -324,6 +324,28 @@ router.post("/perfil/logout",(req, res) => {
     });
   });
 
+//ROTAS DE DELETAR PERFIL
+router.delete("/perfil", async (req, res, next) => {
+  try{
+    const conta = await usuarioRepo.deletarUsuario({
+      id: req.usuario.id,
+    });
+
+    if(conta.affectedRows === 0){
+      return res.status(400).json({error: "Conta não encontrada"});
+    }
+      return res.status(200).json({mensagem: "Usuário deletado com sucesso!"});
+    
+  }catch(erro){
+    if (erro.code === "ER_ROW_IS_REFERENCED_2"){
+      return res.status(409).json({
+        error: "A conta possui registros vinculados e ainda não pode ser excluída."
+      });
+    }
+    return next(erro);
+  }
+})
+
 const receberFoto = multer({
   limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 0 }
 }).single("foto");

@@ -40,6 +40,19 @@ async function listarFuncionario(){
     return result
 }
 
+async function temAcessoAVendas(idUsuario){
+    const [funcionarios] = await db.query(
+        `SELECT id
+        FROM Tbl_Funcionario
+        WHERE id_Usuario = ?
+            AND situacao = 'Ativo'
+            AND cargo IN (?, ?)
+        LIMIT 1`,
+        [idUsuario, "Administrador", "Gerente"]
+    );
+    return funcionarios.length > 0;
+}
+
 //atualizando funcionario
 async function atualizarFuncionario({id, data_admissao, cargo}){
     const [result] = await db.query(
@@ -65,6 +78,7 @@ module.exports = {
     criarFuncionario,
     buscarFuncionarioPorId,
     buscarFuncionarioPorUsuarioId,
+    temAcessoAVendas,
     listarFuncionario,
     atualizarFuncionario,
     deletarFuncionario

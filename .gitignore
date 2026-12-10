@@ -1,3 +1,7 @@
 *.log
 node_modules/
 .env
+Sanus_backend/cadastro-local.js
+frontend/cadastro_funcionario
+frontend/cadastro_funcionarios/
+frontend/src/scripts/cadastro-funcionarios.js

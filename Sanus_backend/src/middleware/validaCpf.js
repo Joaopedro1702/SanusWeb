@@ -44,3 +44,4 @@ function validarCpf(req, res, next){
 }
 
 module.exports = validarCpf;
+module.exports.cpfValido = cpfValido;

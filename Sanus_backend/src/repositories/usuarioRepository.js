@@ -104,13 +104,20 @@ async function atualizarPerfilUsuario({ id, nome, email, data_Nasc, telefone }) 
 }
 
 //Criando função para deletar usuário
-async function deletarUsuario({id}){
+//Que não vai funcionar pois o banco não permite
+//por conta de foreign key
+/*async function deletarUsuario({id}){
     const [result] = await db.query(
         "DELETE FROM Tbl_Usuario WHERE id = ?",
         [id]
     );
     return result;
-}
+};
+*/
+
+async function anonimizarUsuario(idUsuario){
+    await db.query("CALL sp_anonimizarCliente(?)", [idUsuario])
+};
 
 //Usuario perfil
 
@@ -145,12 +152,12 @@ async function atualizarFotoPerfil({ id, foto }) {
 
 //Utilizando todas as funções
 module.exports = {
+    anonimizarUsuario,
     criarUsuario,
     buscarUsuarioPorId,
     buscarUsuarioPorEmail,
     atualizarUsuario,
     atualizarPerfilUsuario,
-    deletarUsuario,
     buscarPerfilUsuario,
     fotoPerfil,
     atualizarFotoPerfil

@@ -148,7 +148,7 @@ async function faturamentoPorFormaPagamento() {
 
 //Vai buscar as vendas por usuario via token
 
-async function pedidoToken(){
+async function pedidoToken({idUsuario}){
     const [resultado] = await db.query(
                 `
         SELECT
@@ -160,9 +160,10 @@ async function pedidoToken(){
         INNER JOIN Tbl_Cliente c ON c.id = v.id_Cliente
         WHERE c.id_Usuario = ?
         ORDER BY v.data_Venda DESC
-        `
+        `,
+        [idUsuario]
     );
-    return resultado[0].foto_perfil ?? null;
+    return resultado;
 }
 
 //Utilizando todas as funções

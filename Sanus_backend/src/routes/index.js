@@ -21,6 +21,7 @@ const produtos = require("../repositories/produtoRepository.js");
 const vendaRepository = require("../repositories/vendaRepository.js");
 const pagamento = require("../repositories/pagamentoVendaRepository.js");
 const clienteRepository = require("../repositories/clienteRepository.js");
+const funcionarioRepo = require("../repositories/funcionarioRepository.js");
 const {
   criarClientesMercadoPago,
   WebhookSignatureValidator,
@@ -205,11 +206,20 @@ function crud(caminho, { criar, buscar, listar, atualizar: upd, deletar }) {
   if (deletar) router.delete(`/${caminho}/:id`, apagar(deletar));
 }
 
-crud("usuarios", {
-  buscar: usuario.buscarUsuarioPorId,
-  atualizar: usuario.atualizarUsuario,
-  deletar: usuario.deletarUsuario,
-});
+async function exigirAcessoAVendas(req, res, next){
+  try{
+    const autorizado = await funcionarioRepo.temAcessoAVendas(req.usuario.id);
+
+    if (!autorizado){
+      return res.status(403).json({
+        error: "Você não tem permissão para consultar todas as vendas."
+      })
+    }
+    return next();
+  }catch(erro){
+    return next(erro);
+  }
+}
 
 const cliente = require("../repositories/clienteRepository");
 crud("clientes", {
@@ -278,7 +288,7 @@ function validarIdade(dataNascimento) {
 router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
 
 //Routes para vendas
-
+router.get("/vendas", exigirAcessoAVendas, consultar(venda.listarVendas));
 router.post("/vendas", async (req, res) => {
   try {
     const itens = req.body?.itens;
@@ -308,14 +318,6 @@ router.post("/vendas", async (req, res) => {
     console.error("Erro ao criar venda online:", erro);
     return res.status(500).json({ error: "Não foi possível criar a venda." });
   }
-});
-
-crud("vendas", {
-  criar: venda.criarVenda,
-  buscar: venda.buscarVendaPorId,
-  listar: venda.listarVendas,
-  atualizar: venda.atualizarVenda,
-  deletar: venda.deletarVenda,
 });
 
 //Routes para perfil
@@ -366,24 +368,13 @@ router.post("/perfil/logout",(req, res) => {
     });
   });
 
-//ROTAS DE DELETAR PERFIL
+//Rotas de anonimizar dados de usuário
+
 router.delete("/perfil", async (req, res, next) => {
   try{
-    const conta = await usuarioRepo.deletarUsuario({
-      id: req.usuario.id,
-    });
-
-    if(conta.affectedRows === 0){
-      return res.status(400).json({error: "Conta não encontrada"});
-    }
-      return res.status(200).json({mensagem: "Usuário deletado com sucesso!"});
-    
+    await usuarioRepo.anonimizarUsuario(req.usuario.id);
+    return res.status(204).end();
   }catch(erro){
-    if (erro.code === "ER_ROW_IS_REFERENCED_2"){
-      return res.status(409).json({
-        error: "A conta possui registros vinculados e ainda não pode ser excluída."
-      });
-    }
     return next(erro);
   }
 })

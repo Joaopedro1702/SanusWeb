@@ -46,6 +46,12 @@ router.post("/login", async (req, res) => {
 // O cadastro feito pelo site precisa criar também o registro de cliente,
 // pois apenas clientes podem finalizar compras online.
 router.post("/usuarios", validarCpf, validarTelefone, (req, res, next) => {
+  const erroIdade = validarIdade(req.body?.data_Nasc);
+
+  if (erroIdade){
+    return res.status(400).json({error: erroIdade});
+  }
+
   req.body.aceitaOfertas = Boolean(req.body.aceitaOfertas);
   return criarCtl(cliente.criarCliente)(req, res, next);
 });
@@ -233,6 +239,42 @@ crud("estoque", {
   atualizar: estoque.atualizarEstoque,
   deletar: estoque.deletarEstoque,
 });
+
+//FUNÇÃO PARA VALIDAÇÃO DE IDADE
+function validarIdade(dataNascimento) {
+  if (typeof dataNascimento !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(dataNascimento)){
+      return "Informe uma data de nascimento válida."
+    }
+
+    const nascimento = new Date(`${dataNascimento}T00:00:00Z`);
+
+    if (Number.isNaN(nascimento.getTime()) || 
+      nascimento.toISOString().slice(0, 10) !== dataNascimento
+  ){
+    return "Informe uma data de nascimento válida";
+  }
+  const hoje = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "america/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+
+  if (dataNascimento > hoje){
+    return "A data de nascimento não pode estar no futuro.";
+  }
+
+  const [ano, mes, dia] = dataNascimento.split("-").map(Number);
+  const [anoAtual, mesAtual, diaAtual] = hoje.split("-").map(Number);
+
+  const fezAniversario = mesAtual > mes || 
+    (mesAtual === mes && diaAtual >= dia);
+  const idade = anoAtual - ano - (fezAniversario ? 0 : 1);
+
+  return idade < 18 ? "Você precisa ter 18 anos ou mais para se cadastrar" : null; 
+
+}
 router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
 
 //Routes para vendas

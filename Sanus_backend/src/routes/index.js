@@ -15,7 +15,6 @@ const usuario = require("../repositories/usuarioRepository");
 const validarCpf = require("../middleware/validaCpf.js");
 const validarTelefone = require("../middleware/validaTelefone.js");
 const db = require("../connection/db.js");
-const crypto = require("crypto");
 const vendaUsuario = require("../repositories/vendaRepository");
 const produtos = require("../repositories/produtoRepository.js");
 const vendaRepository = require("../repositories/vendaRepository.js");
@@ -117,8 +116,9 @@ router.post("/pagamentos/webhook", async (req,res) => {
       await db.query(
         `UPDATE Tbl_Venda
          SET status_pagamento = ?, mp_payment_id = ?
-         WHERE referencia = ? AND (mp_payment_id IS NULL OR mp_payment_id = ?)`,
-        [status, String(pagamento.id), referencia, String(pagamento.id)],
+         WHERE referencia = ? AND (mp_payment_id IS NULL OR mp_payment_id = ?)
+           AND (status_pagamento IN ('pending', 'in_process') OR ? IN ('refunded', 'charged_back'))`,
+        [status, String(pagamento.id), referencia, String(pagamento.id), status],
       );
       return res.sendStatus(200);
   }catch(error){
@@ -132,8 +132,15 @@ router.post("/pagamentos/webhook", async (req,res) => {
 router.post("/pagamentos", autenticar,async (req,res) => {
   try{
     //O site envia o ID da reserva e os dados da forma de pagamento
-    const { pedidoId, tipo, cartao } = req.body;
+    const { pedidoId, tipo, cartao } = req.body || {};
+    if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0 || !["pix", "cartao"].includes(tipo)) {
+      return res.status(400).json({ erro: "Pedido ou forma de pagamento inválida." });
+    }
 
+    if (tipo === "cartao" && (!cartao?.token || !cartao.payment_method_id ||
+        !Number.isInteger(cartao.installments) || cartao.installments < 1)) {
+      return res.status(400).json({ erro: "Dados do cartão inválidos." });
+    }
     const perfil = await usuarioRepo.buscarPerfilUsuario({id: req.usuario.id});
 
     if (!perfil?.email){
@@ -147,9 +154,6 @@ router.post("/pagamentos", autenticar,async (req,res) => {
       return res.status(404).json({erro: "Venda não encontrada"});
     }
 
-    if (!vendas) {
-      return res.status(404).json({erro: "Venda não encontrada"});
-    }
     const clientes = await cliente.buscarClientePorUsuarioId({
       id_Usuario: req.usuario.id
     });
@@ -158,44 +162,74 @@ router.post("/pagamentos", autenticar,async (req,res) => {
     if (!clienteEncontrado || venda.id_Cliente !== clienteEncontrado.id){
       return res.status(403).json({erro: "Esta venda não pertence a você"});
     }
-    if (venda.status_pagamento === "approved"){
-      return res.status(400).json({erro: "Este venda já foi paga"});
+    if (!venda.referencia || venda.canal_Venda !== "Site") {
+      return res.status(400).json({ erro: "Venda indisponível para pagamento online." });
     }
-
-    const { payment } = criarClientesMercadoPago();
-    const chaveDaTentativa = crypto.randomUUID();
-     const pagamentoMp = await payment.create({
-      body: {
-        transaction_amount: Number(venda.valor),
-        description: `Compra sanus - ${venda.referencia}`,
-        payment_method_id: tipo === "cartao" ? cartao.payment_method_id :
-        "pix",
-        ...(tipo === "cartao" ? {token: cartao.token, installments: cartao.installments} : {}),
-        external_reference: venda.referencia,
-        payer: {
-          email: perfil.email,
-        },
-      },
-      requestOptions: {
-        idempotencyKey: chaveDaTentativa,
-      },
-     });
-
-    const dadosCartao = pagamentoCartaoCredito
+    const pagamentoMp = await processarCobranca(venda, tipo, cartao, perfil.email);
     const dadosPix = pagamentoMp.point_of_interaction?.transaction_data;
-
     return res.json({
       referencia: venda.referencia,
       status: pagamentoMp.status,
       qrCode: dadosPix?.qr_code,
       qrCodeBase64: dadosPix?.qr_code_base64
     });
-
-  }catch(erro){
-    console.error("Erro ao processar pagamento: ", erro);
-    return res.status(500).json({ erro: "Não foi possível processar o pagamento"})
+  } catch (erro) {
+    console.error("Erro ao processar pagamento:", erro.message);
+    return res.status(500).json({ erro: "Não foi possível confirmar o pagamento. Consulte seus pedidos." });
   }
 });
+
+// A trava vale apenas para esta venda. Após uma resposta perdida, a mesma
+// referência também protege a chamada ao provedor até o ID ser persistido.
+async function processarCobranca(venda, tipo, cartao, email) {
+  const conexao = await db.getConnection();
+  try {
+    await conexao.beginTransaction();
+    const [[atual]] = await conexao.query(
+      "SELECT status_pagamento, mp_payment_id FROM Tbl_Venda WHERE id = ? AND referencia = ? FOR UPDATE",
+      [venda.id, venda.referencia]
+    );
+    if (!atual) throw new Error("Venda não encontrada.");
+    if (["approved", "rejected", "cancelled", "refunded", "charged_back"].includes(atual.status_pagamento)) {
+      await conexao.commit();
+      return { status: atual.status_pagamento };
+    }
+
+    const { payment } = criarClientesMercadoPago();
+    const pagamentoMp = atual.mp_payment_id
+      ? await payment.get({ id: atual.mp_payment_id })
+      : await payment.create({
+          body: {
+            transaction_amount: Number(venda.valor),
+            description: `Compra sanus - ${venda.referencia}`,
+            payment_method_id: tipo === "cartao" ? cartao.payment_method_id : "pix",
+            ...(tipo === "cartao" ? { token: cartao.token, installments: cartao.installments } : {}),
+            external_reference: venda.referencia,
+            payer: { email },
+          },
+          requestOptions: { idempotencyKey: venda.referencia },
+        });
+
+    if (!pagamentoMp.id || pagamentoMp.external_reference !== venda.referencia ||
+        pagamentoMp.currency_id !== "BRL" ||
+        Math.round(Number(pagamentoMp.transaction_amount) * 100) !== Math.round(Number(venda.valor) * 100)) {
+      throw new Error("A cobrança não corresponde à venda.");
+    }
+    const status = ["approved", "pending", "in_process", "rejected", "cancelled", "refunded", "charged_back"]
+      .includes(pagamentoMp.status) ? pagamentoMp.status : "pending";
+    await conexao.query(
+      "UPDATE Tbl_Venda SET mp_payment_id = ?, status_pagamento = ? WHERE id = ?",
+      [String(pagamentoMp.id), status, venda.id]
+    );
+    await conexao.commit();
+    return { ...pagamentoMp, status };
+  } catch (erro) {
+    await conexao.rollback();
+    throw erro;
+  } finally {
+    conexao.release();
+  }
+}
 //autenticar token
 
 router.use(autenticar)
@@ -304,7 +338,7 @@ router.get("/pedidos/:referencia", async (req, res, next) => {
       return res.status(404).json({error: "Pedido não encontrado."});
     }
 
-    return res.json(pedido);
+    return res.json(statusPedido);
   }catch(erro){
     return next(erro);
   }
@@ -332,7 +366,12 @@ router.post("/vendas", async (req, res) => {
       return res.status(404).json({ error: "Cliente não encontrado." });
     }
 
-    const id = await vendaRepository.criarVendaOnline(clientes[0].id, itens);
+    const { tentativa } = req.body;
+    if (tentativa !== undefined && (typeof tentativa !== "string" ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(tentativa))) {
+      return res.status(400).json({ error: "Identificador de tentativa inválido." });
+    }
+    const id = await vendaRepository.criarVendaOnline(clientes[0].id, itens, tentativa);
     return res.status(201).json({ status: true, id });
   } catch (erro) {
     if (erro.status === 400) {

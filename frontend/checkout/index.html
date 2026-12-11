@@ -90,7 +90,7 @@
                     <div class="pix-box">
                         <div class="qr-placeholder"><img id="pixQrCode" alt="QR Code PIX" hidden style="max-width: 220px;"></div>
                         <p id="pixStatus" role="status"></p>
-                        <p id="pixCode" hidden style="overflow-wrap: anywhere;" aria-label="C?digo Pix copia e cola"></p>
+                        <p id="pixCode" hidden style="overflow-wrap: anywhere;" aria-label="Código Pix copia e cola"></p>
 
                         <button id="copyPixButton" class="btn btn-outline" type="button" onclick="copyPixCode()" disabled>COPIAR CÓDIGO PIX</button>
                     </div>
@@ -98,6 +98,8 @@
                 <div class="checkout-summary-box">
                     <div class="summary-row total-row"><span>VALOR TOTAL:</span><span id="checkoutTotal">R$ 0,00</span></div>
                 </div>
+                <button id="btnConsultarPix" class="btn btn-outline btn-block" type="button"
+                    onclick="retomarMonitoramento()" hidden>CONSULTAR PAGAMENTO</button>
                 <div class="checkout-actions">
                     <a href="../carrinho/index.html" class="btn btn-outline" style="text-decoration:none;">CANCELAR</a>
                     <button id="payButton" class="btn btn-primary" type="button" onclick="processPayment()">CONCLUIR PAGAMENTO</button>

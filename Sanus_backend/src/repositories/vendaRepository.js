@@ -1,4 +1,4 @@
-const { randomUUID } = require("node:crypto");
+const { randomUUID, createHash } = require("node:crypto");
 const db = require("../connection/db");
 
 //Criando venda
@@ -17,11 +17,29 @@ async function criarVenda({id_Cliente, id_Funcionario, nfe, canal_Venda, forma_P
 }
 
 //VENDAS ONLINE
-async function criarVendaOnline(idCliente, itens) {
+async function criarVendaOnline(idCliente, itens, tentativa) {
+    // Mantém compatibilidade com clientes antigos que ainda não enviam tentativa.
+    const produtos = itens.map(i => [i.produtoId, i.quantidade]).sort((a, b) => a[0] - b[0]);
+    const hash = createHash("sha256").update(JSON.stringify([idCliente, tentativa, produtos])).digest("hex");
+    const referencia = tentativa
+        ? [hash.slice(0, 8), hash.slice(8, 12), hash.slice(12, 16), hash.slice(16, 20), hash.slice(20, 32)].join("-")
+        : randomUUID();
     const conexao = await db.getConnection();
 
     try {
         await conexao.beginTransaction();
+        if (tentativa) {
+            // Serializa as criações do mesmo cliente, inclusive em servidores diferentes.
+            await conexao.query("SELECT id FROM Tbl_Cliente WHERE id = ? FOR UPDATE", [idCliente]);
+            const [anteriores] = await conexao.query(
+                "SELECT id FROM Tbl_Venda WHERE id_Cliente = ? AND referencia = ? LIMIT 1",
+                [idCliente, referencia]
+            );
+            if (anteriores.length) {
+                await conexao.commit();
+                return anteriores[0].id;
+            }
+        }
         const ids = [...new Set(itens.map((item) => item.produtoId))];
         const marcadores = ids.map(() => "?").join(", ");
         const [produtos] = await conexao.query(
@@ -48,7 +66,7 @@ async function criarVendaOnline(idCliente, itens) {
         }
 
         const valor = (totalCentavos / 100).toFixed(2);
-        const referencia = randomUUID();
+
 
         const [result] = await conexao.query(
             `INSERT INTO Tbl_Venda

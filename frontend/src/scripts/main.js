@@ -33,6 +33,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const inputFoto = document.querySelector("#inputFoto");
 
+    if (document.getElementById("listaPedidos") &&
+    localStorage.getItem("sanus_token")) {
+    pedidosPerfil();
+}
+
     if (inputFoto) {
         inputFoto.addEventListener("change", async (event) => {
             const arquivo = event.target.files[0];
@@ -204,6 +209,10 @@ function configurarLogin() {
             await fazerLogin(campoEmail.value, campoSenha.value);
             closeModal("authModal");
             atualizarBotaoPerfil();
+
+            if (document.getElementById("listaPedidos")) {
+                await pedidosPerfil();
+            }
 
             updateCartCount();
             renderCart();
@@ -516,6 +525,21 @@ function selectPaymentMethod(method) {
     const pixSection = document.getElementById("pix-section");
     const tabCard = document.getElementById("tab-card");
     const tabPix = document.getElementById("tab-pix");
+
+    if(referenciaPixAtual || pixEmGeracao || cartaoEmProcessamento){
+        exibirMensagem(
+        "Existe um pagamento em andamento. Aguarde a confirmação.",
+        "warning"
+    );
+
+    const pixAtivo = !document.getElementById('pix-section').classList.contains("hidden");
+
+    document.querySelector("#tab-pix input").checked = pixAtivo;
+    document.querySelector("#tab-card input").checked = !pixAtivo;
+
+    return;
+    }
+
     if (!cardSection) return;
     document.getElementById("payButton").classList.toggle("hidden", method === "pix");
     if (method === 'card') {
@@ -533,12 +557,7 @@ async function processPayment(event) {
 
     event?.preventDefault();
 
-    if(!cart?.length){
-        alert("Adicione pelo menos um produto ao carrinho para continuar.");
-        return;
-    }
-
-    if (cart.length === 0) {
+    if (!cart?.length) {
         exibirMensagem("O seu carrinho está vazio.", "warning");
         return;
     }
@@ -664,18 +683,76 @@ async function dadosPerfil(){
 
 //Listar pedidos por token de usuario
 
-async function pedidosPerfil(){
-        const resposta = await fetch(`${API_URL}/perfil/pedidos`, {
-            headers: {Authorization: `Bearer ${localStorage.getItem("sanus_token")}`},
+function formatarDataPedido(valor) {
+    const apenasData = /^\d{4}-\d{2}-\d{2}$/.test(valor);
+    const data = new Date(valor);
+    if (!valor || Number.isNaN(data.getTime())) return "—";
+    return data.toLocaleDateString("pt-BR", {
+        timeZone: apenasData ? "UTC" : "America/Sao_Paulo"
     });
-    const pedidos = await resposta.json()
+}
 
-    if(!resposta.ok){
-        throw new Error(pedidos.error || "Não foi possivel carregar os seus pedidos.")
+async function pedidosPerfil() {
+    const lista = document.getElementById("listaPedidos");
+    const vazio = document.getElementById("pedidosVazio");
+
+    if (!lista || !vazio) return;
+
+    try {
+        const resposta = await fetch(`${API_URL}/perfil/pedidos`, {
+            headers: {
+                Authorization: `Bearer ${localStorage.getItem("sanus_token")}`
+            }
+        });
+
+        const pedidos = await resposta.json();
+
+        if (!resposta.ok) {
+            throw new Error(
+                pedidos.error || "Não foi possível carregar os pedidos."
+            );
+        }
+
+        lista.replaceChildren();
+        vazio.hidden = pedidos.length > 0;
+
+        const status = {
+            approved: "Aprovado",
+            pending: "Pendente",
+            rejected: "Recusado",
+            cancelled: "Cancelado",
+            in_process: "Em análise",
+            refunded: "Reembolsado",
+            charged_back: "Contestado"
+        };
+
+        for (const pedido of pedidos) {
+            const linha = document.createElement("tr");
+
+            const dados = [
+                pedido.referencia,
+                formatarDataPedido(pedido.data_Venda),
+                Number(pedido.valor).toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL"
+                }),
+                status[pedido.status_pagamento] || "Desconhecido"
+            ];
+
+            for (const dado of dados) {
+                const coluna = document.createElement("td");
+
+                coluna.textContent = dado;
+                linha.appendChild(coluna);
+            }
+
+            lista.appendChild(linha);
+        }
+
+    } catch (error) {
+        console.error(error);
+        exibirMensagem(error.message, "error");
     }
-
-    document.querySelector("#listaPedidos").innerHTML = "";
-    document.querySelector("#pedidosVazio").hidden = pedidos.length > 0;
 }
 
 //FETCH DE EXCLUIR CONTA

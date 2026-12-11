@@ -139,6 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (document.getElementById("checkoutTotal")) {
+        configurarRetomadaPagamento();
         updateCheckoutSummary();
         iniciarCheckoutApi();
     }

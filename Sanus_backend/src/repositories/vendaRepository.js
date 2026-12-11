@@ -186,7 +186,7 @@ async function pedidoToken({idUsuario}){
 
 async function VendaStatusReferencia(referencia, idUsuario){
     const [pedidos] = await db.query(`
-        SELECT v.status_pagamento AS status
+        SELECT v.status_pagamento AS status, v.mp_payment_id, v.valor
         FROM Tbl_Venda v
         JOIN Tbl_Cliente c ON c.id = v.id_Cliente
         WHERE v.referencia = ? AND c.id_Usuario = ?

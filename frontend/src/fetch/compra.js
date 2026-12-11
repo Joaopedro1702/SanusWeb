@@ -158,9 +158,24 @@ async function processarPix() {
     }
 }
 
+let timerConsulta;
+let consultaAtiva;
+
+function configurarRetomadaPagamento() {
+    function retomar() {
+        if (document.visibilityState === "visible" && referenciaPixAtual && !consultaAtiva) {
+            retomarMonitoramento();
+        }
+    }
+    document.addEventListener("visibilitychange", retomar);
+    window.addEventListener("pageshow", retomar);
+}
+
 async function monitorarPix(tentativa = 0) {
     if (!referenciaPixAtual) return;
 
+    if (timerConsulta) window.clearTimeout(timerConsulta);
+    if (consultaAtiva === referenciaPixAtual) return;
     const limite = 100;
     const referencia = referenciaPixAtual;
 
@@ -175,10 +190,13 @@ async function monitorarPix(tentativa = 0) {
         return;
     }
 
+    consultaAtiva = referencia;
     try {
         const resposta = await fetch(
             `${API_URL}/pedidos/${encodeURIComponent(referencia)}`,
             {
+                cache: "no-store",
+                signal: AbortSignal.timeout(10000),
                 headers: {
                     Authorization: `Bearer ${localStorage.getItem("sanus_token")}`
                 }
@@ -186,6 +204,8 @@ async function monitorarPix(tentativa = 0) {
         );
 
         if ([401, 403, 404].includes(resposta.status)) {
+            const botao = document.getElementById("btnConsultarPix");
+            if (botao) botao.hidden = false;
             exibirMensagem(
                 "Não foi possível acessar o pedido.",
                 "error"
@@ -223,10 +243,12 @@ async function monitorarPix(tentativa = 0) {
 
     } catch (error) {
         console.error("Erro ao consultar pagamento:", error);
+    } finally {
+        if (consultaAtiva === referencia) consultaAtiva = null;
     }
 
     if (referencia === referenciaPixAtual) {
-        window.setTimeout(() => {
+        timerConsulta = window.setTimeout(() => {
             monitorarPix(tentativa + 1);
         }, 3000);
     }
@@ -252,6 +274,8 @@ async function verificarStatusPedido() {
     for (let tentativa = 0; tentativa < 10; tentativa += 1) {
         try {
             const resposta = await fetch(`${API_URL}/pedidos/${encodeURIComponent(referencia)}`, {
+                cache: "no-store",
+                signal: AbortSignal.timeout(10000),
                 headers: { Authorization: `Bearer ${token}` },
             });
             const pedido = await resposta.json();
@@ -269,7 +293,7 @@ async function verificarStatusPedido() {
             statusElement.textContent = "Pagamento recebido; aguardando confirmação do Mercado Pago…";
         } catch (error) {
             statusElement.textContent = error.message;
-            return;
+            if (tentativa === 9) return;
         }
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
     }

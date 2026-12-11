@@ -66,6 +66,26 @@ router.get("/pagamentos/config", (req, res) => {
   return res.json({ publicKey: mpPublicKey });
 });
 
+async function atualizarStatusConfirmado(venda, pagamento) {
+  const referencia = pagamento.external_reference;
+  if (pagamento.currency_id !== "BRL" ||
+      Math.round(Number(pagamento.transaction_amount) * 100) !== Math.round(Number(venda.valor) * 100)) {
+    console.error("Pagamento Mercado Pago diverge da venda", referencia);
+    return;
+  }
+  const estadosPermitidos = new Set([
+    "approved", "pending", "in_process", "rejected", "cancelled", "refunded", "charged_back",
+  ]);
+  const status = estadosPermitidos.has(pagamento.status) ? pagamento.status : "pending";
+  await db.query(
+    `UPDATE Tbl_Venda
+     SET status_pagamento = ?, mp_payment_id = ?
+     WHERE referencia = ? AND (mp_payment_id IS NULL OR mp_payment_id = ?)
+       AND (status_pagamento IN ('pending', 'in_process') OR ? IN ('refunded', 'charged_back'))`,
+    [status, String(pagamento.id), referencia, String(pagamento.id), status],
+  );
+}
+
 router.post("/pagamentos/webhook", async (req,res) => {
   try{
     const paymentId = String(req.query["data.id"] || req.body?.data?.id || "");
@@ -100,26 +120,7 @@ router.post("/pagamentos/webhook", async (req,res) => {
       // Eventos de pagamentos que não pertencem a uma venda Sanus são ignorados.
       if (!venda) return res.sendStatus(200);
 
-      const valorPago = Number(pagamento.transaction_amount);
-      if (
-        String(pagamento.currency_id) !== "BRL" ||
-        Math.round(valorPago * 100) !== Math.round(Number(venda.valor) * 100)
-      ) {
-        console.error("Pagamento Mercado Pago diverge da venda", referencia);
-        return res.sendStatus(200);
-      }
-
-      const estadosPermitidos = new Set([
-        "approved", "pending", "in_process", "rejected", "cancelled", "refunded", "charged_back",
-      ]);
-      const status = estadosPermitidos.has(pagamento.status) ? pagamento.status : "pending";
-      await db.query(
-        `UPDATE Tbl_Venda
-         SET status_pagamento = ?, mp_payment_id = ?
-         WHERE referencia = ? AND (mp_payment_id IS NULL OR mp_payment_id = ?)
-           AND (status_pagamento IN ('pending', 'in_process') OR ? IN ('refunded', 'charged_back'))`,
-        [status, String(pagamento.id), referencia, String(pagamento.id), status],
-      );
+      await atualizarStatusConfirmado(venda, pagamento);
       return res.sendStatus(200);
   }catch(error){
     console.error("Erro ao processar webhook Mercado Pago:", error.message);
@@ -331,21 +332,36 @@ function validarIdade(dataNascimento) {
 }
 router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
 
-//STATUS DO PAGAMENTO
+// Limita a consulta de contingência ao provedor por pagamento e por processo.
+const consultasRecentes = new Set();
+
 router.get("/pedidos/:referencia", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "private, no-store");
+    const { referencia } = req.params;
+    const consultarPedido = () => vendaRepository.VendaStatusReferencia(referencia, req.usuario.id);
+    let pedido = await consultarPedido();
+    if (!pedido) return res.status(404).json({ error: "Pedido não encontrado." });
 
-  try{
-    const statusPedido = await vendaRepository.VendaStatusReferencia(
-      req.params.referencia,
-      req.usuario.id
-    );
-
-    if (!statusPedido){
-      return res.status(404).json({error: "Pedido não encontrado."});
+    const id = pedido.mp_payment_id;
+    if (id && ["pending", "in_process"].includes(pedido.status) && !consultasRecentes.has(id)) {
+      consultasRecentes.add(id);
+      setTimeout(() => consultasRecentes.delete(id), 15000).unref();
+      try {
+        const { payment } = criarClientesMercadoPago();
+        const pagamento = await payment.get({ id });
+        if (String(pagamento.id) === String(id) && pagamento.external_reference === referencia &&
+            pagamento.status !== pedido.status) {
+          await atualizarStatusConfirmado(pedido, pagamento);
+        }
+      } catch (erro) {
+        console.warn("Falha ao consultar status no Mercado Pago:", erro.message);
+      }
+      pedido = await consultarPedido();
+      if (!pedido) return res.status(404).json({ error: "Pedido não encontrado." });
     }
-
-    return res.json(statusPedido);
-  }catch(erro){
+    return res.json({ status: pedido.status });
+  } catch (erro) {
     return next(erro);
   }
 });

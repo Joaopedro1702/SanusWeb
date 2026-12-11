@@ -107,8 +107,8 @@ async function listarVendas(){
 //Criando função de buscar venda por id
 async function buscarVendaPorId({id}){
     const [vendas] = await db.query(
-        `SELECT id, id_Cliente, id_Funcionario, nfe, valor, data_Venda, canal_Venda,
-                status_pagamento, referencia, mp_payment_id
+        `SELECT id, id_Cliente, id_Funcionario, nfe, valor, data_Venda,
+                canal_Venda AS canal_Venda, status_pagamento, referencia AS referencia, mp_payment_id
          FROM Tbl_Venda
          WHERE id = ?`,
         [id]

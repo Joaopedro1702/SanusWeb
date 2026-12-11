@@ -162,8 +162,14 @@ router.post("/pagamentos", autenticar,async (req,res) => {
     if (!clienteEncontrado || venda.id_Cliente !== clienteEncontrado.id){
       return res.status(403).json({erro: "Esta venda não pertence a você"});
     }
-    if (!venda.referencia || venda.canal_Venda !== "Site") {
-      return res.status(400).json({ erro: "Venda indisponível para pagamento online." });
+    if (!venda.referencia?.trim()) {
+      console.warn("Venda sem referência de pagamento", { pedidoId });
+      return res.status(400).json({ erro: "Venda sem referência de pagamento." });
+    }
+    const canal = venda.canal_Venda ?? venda.canal_venda;
+    if (String(canal ?? "").trim().toLowerCase() !== "site") {
+      console.warn("Canal inválido para pagamento online", { pedidoId, canal });
+      return res.status(400).json({ erro: "O canal da venda não corresponde ao site." });
     }
     const pagamentoMp = await processarCobranca(venda, tipo, cartao, perfil.email);
     const dadosPix = pagamentoMp.point_of_interaction?.transaction_data;

@@ -31,7 +31,15 @@ async function processarCartao(dadosCartao) {
             exibirMensagem("O cartão não foi aprovado. Confira os dados e tente novamente.", "error");
             return;
         }
-        window.location.assign(`${window.ROOT_PATH}sucesso/index.html?referencia=${encodeURIComponent(pagamento.referencia)}`);
+
+        if (["pedding", "in_process"].includes(pagamento.status)){
+            exibirMensagem("Pagamento em análise. Aguarde a confirmação.", 
+                "info"
+            );
+            referenciaPixAtual = pagamento.referencia;
+            monitorarPix();
+            return;
+        }
     } catch (error) {
         console.error(error);
         exibirMensagem(error.message, "error");

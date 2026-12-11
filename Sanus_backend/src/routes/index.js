@@ -137,7 +137,7 @@ router.post("/pagamentos", autenticar,async (req,res) => {
     const perfil = await usuarioRepo.buscarPerfilUsuario({id: req.usuario.id});
 
     if (!perfil?.email){
-      return res.status(400).json({erro: "E-mail do usua´rio não encontrado"});
+      return res.status(400).json({erro: "E-mail do usuário não encontrado"});
     }
     //Busca a reserva com o ID recebido
     const vendas = await vendaRepository.buscarVendaPorId({id:pedidoId});
@@ -168,7 +168,9 @@ router.post("/pagamentos", autenticar,async (req,res) => {
       body: {
         transaction_amount: Number(venda.valor),
         description: `Compra sanus - ${venda.referencia}`,
-        payment_method_id: "pix",
+        payment_method_id: tipo === "cartao" ? cartao.payment_method_id :
+        "pix",
+        ...(tipo === "cartao" ? {token: cartao.token, installments: cartao.installments} : {}),
         external_reference: venda.referencia,
         payer: {
           email: perfil.email,
@@ -178,6 +180,8 @@ router.post("/pagamentos", autenticar,async (req,res) => {
         idempotencyKey: chaveDaTentativa,
       },
      });
+
+    const dadosCartao = pagamentoCartaoCredito
     const dadosPix = pagamentoMp.point_of_interaction?.transaction_data;
 
     return res.json({
@@ -286,6 +290,25 @@ function validarIdade(dataNascimento) {
 
 }
 router.post("/estoque/repor", criarCtl(estoque.reporEstoque));
+
+//STATUS DO PAGAMENTO
+router.get("/pedidos/:referencia", async (req, res, next) => {
+
+  try{
+    const statusPedido = await vendaRepository.VendaStatusReferencia(
+      req.params.referencia,
+      req.usuario.id
+    );
+
+    if (!statusPedido){
+      return res.status(404).json({error: "Pedido não encontrado."});
+    }
+
+    return res.json(pedido);
+  }catch(erro){
+    return next(erro);
+  }
+});
 
 //Routes para vendas
 router.get("/vendas", exigirAcessoAVendas, consultar(venda.listarVendas));

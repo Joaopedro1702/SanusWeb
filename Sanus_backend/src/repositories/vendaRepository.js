@@ -166,6 +166,20 @@ async function pedidoToken({idUsuario}){
     return resultado;
 }
 
+async function VendaStatusReferencia(referencia, idUsuario){
+    const [pedidos] = await db.query(`
+        SELECT v.status_pagamento AS status
+        FROM Tbl_Venda v
+        JOIN Tbl_Cliente c ON c.id = v.id_Cliente
+        WHERE v.referencia = ? AND c.id_Usuario = ?
+        LIMIT 1
+        `,
+        [referencia, idUsuario]
+    );
+
+    return pedidos[0] ?? null;
+}
+
 //Utilizando todas as funções
 module.exports = {
     criarVenda,
@@ -176,7 +190,8 @@ module.exports = {
     deletarVenda,
     faturamentoPorTarjaEMes,
     faturamentoPorFormaPagamento,
-    pedidoToken
+    pedidoToken,
+    VendaStatusReferencia
 };
 
 

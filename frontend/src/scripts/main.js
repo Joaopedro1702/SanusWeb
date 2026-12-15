@@ -1,5 +1,3 @@
-const { result } = require("lodash");
-
 const API_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
     ? "http://127.0.0.1:3000/api"
     : "https://sanus-backend.onrender.com/api";

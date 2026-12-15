@@ -55,6 +55,28 @@ router.post("/usuarios", validarCpf, validarTelefone, (req, res, next) => {
   req.body.aceitaOfertas = Boolean(req.body.aceitaOfertas);
   return criarCtl(cliente.criarCliente)(req, res, next);
 });
+
+//Função auziliar para rotas de pagamentos
+
+async function consultarMetodoPagamento(paymentMethodId) {
+  const resposta = await fetch("https://api.mercadopago.com/v1/payment_methods",
+    {
+      headers: {
+        Authorization: 
+        `Bearer ${process.env.MP_TOKEN_ACCESS}`
+      }
+    }
+  );
+  if (!resposta.ok){
+    throw new Error("Erro ao consultar meios de pagamentos");
+  }
+  const metodos = await resposta.json();
+
+  return metodos.find(
+    metodo => metodo.id === paymentMethodId
+    );
+  }
+
 /*
 *PAGAMENTOS
 *Rotas pra pagamentos
@@ -116,6 +138,20 @@ router.post("/pagamentos/webhook", async (req,res) => {
         "SELECT id, valor, mp_payment_id FROM Tbl_Venda WHERE referencia = ? LIMIT 1",
         [referencia],
       );
+      if (tipo === "cartao"){
+        if (!cartao?.token || !cartao.payment_method_id || !Number.isInteger(cartao.installments)||
+        cartao.installments < 1){
+          return res.status(400).json({
+            erro: "Dados do cartão inválidos."
+          });
+        }
+        if (cartao.modalidade === "debito" && 
+          cartao.installments !== 1){
+            return res.status(400).json({
+              erro: "O débito só permite pagamento à vista."
+            });
+          }
+      }
       const venda = vendas[0];
       // Eventos de pagamentos que não pertencem a uma venda Sanus são ignorados.
       if (!venda) return res.sendStatus(200);
@@ -138,10 +174,47 @@ router.post("/pagamentos", autenticar,async (req,res) => {
       return res.status(400).json({ erro: "Pedido ou forma de pagamento inválida." });
     }
 
-    if (tipo === "cartao" && (!cartao?.token || !cartao.payment_method_id ||
-        !Number.isInteger(cartao.installments) || cartao.installments < 1)) {
-      return res.status(400).json({ erro: "Dados do cartão inválidos." });
-    }
+    if (tipo === "cartao") {
+
+      if (!cartao?.token || !cartao.payment_method_id) {
+          return res.status(400).json({
+              erro: "Dados do cartão inválidos."
+          });
+      }
+
+      if (!["credito", "debito"].includes(cartao.modalidade)) {
+          return res.status(400).json({
+              erro: "Modalidade de cartão inválida."
+          });
+      }
+
+      if (
+          !Number.isInteger(cartao.installments) ||
+          cartao.installments < 1
+      ) {
+          return res.status(400).json({
+              erro: "Quantidade de parcelas inválida."
+          });
+      }
+
+      if (
+          cartao.modalidade === "debito" &&
+          cartao.installments !== 1
+      ) {
+          return res.status(400).json({
+              erro: "Pagamento no débito deve ser à vista."
+          });
+      }
+
+      if (
+          cartao.modalidade === "credito" &&
+          cartao.installments > 12
+      ) {
+          return res.status(400).json({
+              erro: "O limite é de 12 parcelas."
+          });
+      }
+  }
     const perfil = await usuarioRepo.buscarPerfilUsuario({id: req.usuario.id});
 
     if (!perfil?.email){
@@ -231,7 +304,11 @@ async function processarCobranca(venda, tipo, cartao, email) {
             transaction_amount: Number(venda.valor),
             description: `Compra sanus - ${venda.referencia}`,
             payment_method_id: tipo === "cartao" ? cartao.payment_method_id : "pix",
-            ...(tipo === "cartao" ? { token: cartao.token, installments: cartao.installments } : {}),
+            ...(tipo === "cartao" ? {
+              token: cartao.token,
+              installments: cartao.installments,
+              ...(cartao.issuer_id && { issuer_id: cartao.issuer_id }),
+            } : {}),
             external_reference: venda.referencia,
             payer: { email },
           },

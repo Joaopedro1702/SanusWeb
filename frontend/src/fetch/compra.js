@@ -25,16 +25,25 @@ async function processarCartao(dadosCartao) {
     const botao = document.getElementById("payButton");
     if(botao) botao.disabled = true;
     try {
+        const modalidade = modalidadeSelecionada === "debit" ? "debito" : "credito";
+        const parcelas = modalidade === "debito" ? 1 : Number(dadosCartao.installments);
+
+        if (!Number.isInteger(parcelas) || parcelas < 1) {
+            exibirMensagem("Selecione uma quantidade v?lida de parcelas.", "warning");
+            return;
+        }
+
         const itens = itensDoCarrinho();
         const venda = await criarVenda(itens);
         const pagamento = await enviarPagamento({
             pedidoId: venda.id,
             tipo: "cartao",
             cartao: {
+                modalidade: modalidade,
                 token: dadosCartao.token,
                 payment_method_id: dadosCartao.paymentMethodId,
                 issuer_id: dadosCartao.issuerId,
-                installments: Number(dadosCartao.installments),
+                installments: parcelas,
             },
         });
         if (tratarResultado(pagamento, itens, venda.tentativa)) return;

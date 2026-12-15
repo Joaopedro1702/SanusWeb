@@ -65,6 +65,7 @@
                 <h2 class="checkout-title">RESUMO E PAGAMENTO</h2>
                 <div class="payment-methods">
                     <label class="method-tab active" id="tab-card"><input type="radio" name="paymentMethod" value="card" onchange="selectPaymentMethod(this.value)" checked><span>Cartão de Crédito</span></label>
+                    <label class="method-tab" id="tab-debit"><input type="radio" name="paymentMethod" value="debit" onchange="selectPaymentMethod(this.value)"><span>Cartão de Débito</span></label>
                     <label class="method-tab" id="tab-pix"><input type="radio" name="paymentMethod" value="pix" onclick="selectPaymentMethod(this.value)"><span>PIX</span></label>
                 </div>
                 <div id="form-card-section" class="payment-form-section">
@@ -77,7 +78,7 @@
                         <div class="form-group"><label>NOME IMPRESSO NO CARTÃO</label><input id="form-checkout__cardholderName" type="text" autocomplete="cc-name"></div>
                         <div class="form-row">
                             <div class="form-group"><label>BANCO EMISSOR</label><select id="form-checkout__issuer"></select></div>
-                            <div class="form-group"><label>PARCELAS</label><select id="form-checkout__installments"></select></div>
+                            <div class="form-group" id="grupo-parcelas"><label for="form-checkout__installments">PARCELAS</label><select id="form-checkout__installments"></select></div>
                         </div>
                         <div class="form-row">
                             <div class="form-group"><label>DOCUMENTO</label><select id="form-checkout__identificationType"></select></div>

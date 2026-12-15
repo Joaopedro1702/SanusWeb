@@ -1,8 +1,12 @@
+const { method } = require("lodash");
+
 const API_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
     ? "http://127.0.0.1:3000/api"
     : "https://sanus-backend.onrender.com/api";
 let cardForm;
 let referenciaPixAtual;
+let modalidadeSelecionada = "card";
+
 
 function exibirMensagem(texto, tipo = "info") {
     const titulos = {
@@ -534,35 +538,47 @@ function updateCheckoutSummary() {
 function selectPaymentMethod(method) {
     const cardSection = document.getElementById("form-card-section");
     const pixSection = document.getElementById("pix-section");
-    const tabCard = document.getElementById("tab-card");
-    const tabPix = document.getElementById("tab-pix");
+    const grupoParcelas = document.getElementById("grupo-parcelas");
+    const botao = document.getElementById("payButton");
 
-    if(referenciaPixAtual || pixEmGeracao || cartaoEmProcessamento){
+    if (
+        referenciaPixAtual ||
+        pixEmGeracao ||
+        cartaoEmProcessamento
+    ) {
         exibirMensagem(
-        "Existe um pagamento em andamento. Aguarde a confirmação.",
-        "warning"
-    );
+            "Existe um pagamento em andamento.",
+            "warning"
+        );
 
-    const pixAtivo = !document.getElementById('pix-section').classList.contains("hidden");
+        document.querySelector(
+            `input[name="paymentMethod"][value="${modalidadeSelecionada}"]`
+        ).checked = true;
 
-    document.querySelector("#tab-pix input").checked = pixAtivo;
-    document.querySelector("#tab-card input").checked = !pixAtivo;
-
-    return;
+        return;
     }
 
-    if (!cardSection) return;
-    document.getElementById("payButton").classList.toggle("hidden", method === "pix");
-    if (method === 'card') {
-        cardSection.classList.remove("hidden"); pixSection.classList.add("hidden");
-        tabCard.classList.add("active"); tabPix.classList.remove("active");
-    } else {
-        cardSection.classList.add("hidden"); pixSection.classList.remove("hidden");
-        tabCard.classList.remove("active"); tabPix.classList.add("active");
-        return processPayment();
-    }
+    modalidadeSelecionada = method;
+
+    const isPix = method === "pix";
+    const isCredito = method === "card";
+
+    cardSection.classList.toggle("hidden", isPix);
+    pixSection.classList.toggle("hidden", !isPix);
+
+    grupoParcelas.classList.toggle("hidden", !isCredito);
+
+    botao.classList.toggle("hidden", isPix);
+
+    document.querySelectorAll(".method-tab").forEach(tab => {
+        tab.classList.remove("active");
+    });
+
+    document.getElementById(`tab-${method}`)
+        .classList.add("active");
 }
 
+    
 async function processPayment(event) {
     const cart = getCart();
 

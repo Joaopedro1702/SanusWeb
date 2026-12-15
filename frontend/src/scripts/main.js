@@ -148,11 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function carregarProdutos() {
     try {
-        const resposta = await fetch(`${API_URL}/produtos`, {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-        });
+        const resposta = await fetch(`${API_URL}/catalogo`);
 
         if (!resposta.ok) {
             throw new Error("Não foi possível carregar os produtos.");

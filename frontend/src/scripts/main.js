@@ -1,3 +1,4 @@
+const { result } = require("lodash");
 
 const API_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
     ? "http://127.0.0.1:3000/api"
@@ -446,13 +447,45 @@ function saveCart(cartArray, token) {
     updateCartCount();
 }
 
-function addToCart(id) {
+async function addToCart(id) {
+    const token = localStorage.getItem("sanus_token");
+
+    if (!token){
+        const resultado = await Swal.fire({
+            title: "Deseja continuar sua compra?",
+            text: "Entre na sua conta ou cadastre-se para continuar.",
+            icon: "question",
+            showDenyButton: true,
+            showCancelButton: true,
+            confirmButtonText: "Já tenho conta",
+            denyButtonText: "Quero me cadastrar",
+            cancelButtonText: "Continuar navegando",
+            confirmButtonColor: "#198754",
+            denyButtonColor: "#0d6efd",
+            cancelButtonColor: "#6c757d"
+        });
+        if (resultado.isConfirmed){
+        switchAuthTab("login");
+        openModal("authModal");
+        }
+
+        if (resultado.isDenied){
+            switchAuthTab("register");
+            openModal("authModal");
+        }
+        return;
+    }
     const product = products.find(p => p.id === id);
-    if (product) {
+
+    if (product){
         let cart = getCart();
         cart.push(product);
         saveCart(cart);
-        exibirMensagem(`${product.title} foi adicionado ao seu carrinho.`, "success");
+
+        exibirMensagem(
+            `${product.title} foi adicionado ao seu carrinho.`,
+        "sucess"
+        );
     }
 }
 

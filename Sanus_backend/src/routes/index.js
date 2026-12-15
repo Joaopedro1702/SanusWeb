@@ -186,6 +186,27 @@ router.post("/pagamentos", autenticar,async (req,res) => {
   }
 });
 
+
+//ROTA DE CATALOGO DE PRODUTOS
+router.get("/catalogo", async (req, res) => {
+  try{
+    const lista = await produtos.listarProdutos();
+
+    res.json(lista.map(produto => ({
+      id: produto.id,
+      nome: produto.nome,
+      descricao: produto.descricao,
+      preco: produto.preco,
+      tarja: produto.tarja,
+      foto_perfil: produto.foto_perfil
+    })));
+  }catch(erro){
+    res.status(500).json({
+      erro: "Erro ao buscar produtos."
+    });
+  }
+});
+
 // A trava vale apenas para esta venda. Após uma resposta perdida, a mesma
 // referência também protege a chamada ao provedor até o ID ser persistido.
 async function processarCobranca(venda, tipo, cartao, email) {

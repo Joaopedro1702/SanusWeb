@@ -115,10 +115,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    if (document.getElementById("productGrid")) {
-        if (localStorage.getItem("sanus_token")) {
+    if (document.getElementById("productGrid")){
             carregarProdutos();
-        }
     }
 
     if (document.getElementById("cartItemsList")) {
@@ -150,27 +148,12 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 async function carregarProdutos() {
-    const token = localStorage.getItem("sanus_token");
-
-    if (!token) {
-        openModal("authModal");
-        return;
-    }
-
     try {
         const resposta = await fetch(`${API_URL}/produtos`, {
             headers: {
                 Authorization: `Bearer ${token}`
             }
         });
-
-        if (resposta.status === 401) {
-            localStorage.removeItem("sanus_token");
-            localStorage.removeItem("sanus_usuario");
-            atualizarBotaoPerfil();
-            openModal("authModal");
-            return;
-        }
 
         if (!resposta.ok) {
             throw new Error("Não foi possível carregar os produtos.");

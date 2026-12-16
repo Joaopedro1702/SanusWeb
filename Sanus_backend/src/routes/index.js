@@ -138,20 +138,6 @@ router.post("/pagamentos/webhook", async (req,res) => {
         "SELECT id, valor, mp_payment_id FROM Tbl_Venda WHERE referencia = ? LIMIT 1",
         [referencia],
       );
-      if (tipo === "cartao"){
-        if (!cartao?.token || !cartao.payment_method_id || !Number.isInteger(cartao.installments)||
-        cartao.installments < 1){
-          return res.status(400).json({
-            erro: "Dados do cartão inválidos."
-          });
-        }
-        if (cartao.modalidade === "debito" && 
-          cartao.installments !== 1){
-            return res.status(400).json({
-              erro: "O débito só permite pagamento à vista."
-            });
-          }
-      }
       const venda = vendas[0];
       // Eventos de pagamentos que não pertencem a uma venda Sanus são ignorados.
       if (!venda) return res.sendStatus(200);
@@ -213,6 +199,22 @@ router.post("/pagamentos", autenticar,async (req,res) => {
           return res.status(400).json({
               erro: "O limite é de 12 parcelas."
           });
+      }
+
+      const metodo = await consultarMetodoPagamento(cartao.payment_method_id);
+
+      if(!metodo){
+        return res.status(400).json({
+          erro: "Método de pagamento não encontrado."
+        });
+      }
+
+      const tipoEsperado = cartao.modalidade === "debito" ? "debit_card": "credit_card";
+
+      if(metodo.payment_type_id !== tipoEsperado){
+        return res.status(400).json({
+          erro: "O cartão não corresponde à modalidade selecionada."
+        })
       }
   }
     const perfil = await usuarioRepo.buscarPerfilUsuario({id: req.usuario.id});

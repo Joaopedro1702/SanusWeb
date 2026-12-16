@@ -81,7 +81,6 @@
                     <nav class="perfil-card perfil-menu" aria-label="Seções do perfil">
                         <a href="#dados"><i class="ph ph-identification-card"></i> Dados pessoais</a>
                         <a href="#endereco"><i class="ph ph-map-pin"></i> Endereço</a>
-                        <a href="#ofertas"><i class="ph ph-bell"></i> Preferências</a>
                         <a href="#pedidos"><i class="ph ph-package"></i> Meus pedidos</a>
                         <button type="button" id="btnSair" class="perfil-sair" onclick="logout()"><i class="ph ph-sign-out"></i> Sair da conta</button>
                         <button type="button" id="btnExcluirConta" class="perfil-sair" onclick="excluirConta()"><i class="ph ph-trash" aria-hidden="true"></i> Excluir minha conta</button>
@@ -123,18 +122,6 @@
                             </div>
                             <div class="form-group"><label for="referencia">PONTO DE REFERÊNCIA</label><input type="text" id="referencia" name="referencia" maxlength="100"></div>
                             <button type="submit" class="btn btn-primary">Salvar endereço</button>
-                        </form>
-                    </section>
-
-                    <section class="perfil-card" id="ofertas">
-                        <h3 class="perfil-titulo">Preferências</h3>
-                        <form id="formOfertas" class="perfil-preferencia">
-                            <label class="perfil-switch" for="aceitaOfertas">
-                                <input type="checkbox" id="aceitaOfertas" name="aceita_Ofertas">
-                                <span class="perfil-switch-trilho" aria-hidden="true"></span>
-                                <span>Quero receber ofertas e promoções por e-mail</span>
-                            </label>
-                            <button type="submit" class="btn btn-primary">Salvar preferência</button>
                         </form>
                     </section>
 

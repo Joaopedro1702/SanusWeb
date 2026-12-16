@@ -128,6 +128,8 @@ async function processarPix() {
     }
     pixEmGeracao = true;
     const status = document.getElementById("pixStatus");
+    const botaoGerar = document.getElementById("generatePixButton");
+    if (botaoGerar) botaoGerar.disabled = true;
     status.textContent = "Gerando o Pix…";
 
     try {
@@ -160,10 +162,11 @@ async function processarPix() {
 
     } catch (error) {
         console.error(error);
-        status.textContent = "Não foi possível gerar o Pix. Selecione Pix novamente para tentar de novo.";
+        status.textContent = "Não foi possível gerar o Pix. Tente novamente.";
         exibirMensagem(error.message, "error");
     } finally {
         pixEmGeracao = false;
+        if (botaoGerar) botaoGerar.disabled = Boolean(referenciaPixAtual);
     }
 }
 
@@ -242,6 +245,8 @@ async function monitorarPix(tentativa = 0) {
 
             referenciaPixAtual = null;
             encerrarTentativa(referencia);
+            const botaoGerar = document.getElementById("generatePixButton");
+            if (botaoGerar) botaoGerar.disabled = false;
 
             exibirMensagem(
                 "O pagamento foi encerrado.",

@@ -206,9 +206,6 @@ function configurarLogin() {
             if (document.getElementById("productGrid")) {
                 carregarProdutos();
             }
-            if (document.querySelector('#tab-pix input:checked')) {
-                await processPayment();
-            }
         } catch (erro) {
             exibirMensagem(erro.message, "error");
         }
